@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Spin The Bottle Pro</title>
+    <!-- Telegram Web App tizimi ishlashi uchun majburiy skript -->
+    <script src="https://telegram.org"></script>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #12121e, #080711);
+            color: white;
+            text-align: center;
+            margin: 0;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+        }
+        h1 { margin-bottom: 5px; font-size: 26px; color: #00d2ff; text-shadow: 0 0 10px rgba(0, 210, 255, 0.3); }
+        .hearts-count { font-size: 18px; margin-bottom: 20px; color: #ff4757; font-weight: bold; }
+        
+        /* Shisha turadigan va aylanadigan maydon */
+        .game-container {
+            position: relative;
+            width: 260px;
+            height: 260px;
+            margin: 20px auto;
+            background: rgba(255, 255, 255, 0.03);
+            border-radius: 50%;
+            border: 4px dashed #00d2ff;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            box-shadow: 0 0 25px rgba(0, 210, 255, 0.1);
+        }
+        
+        /* Chiroyli yashil shisha dizayni (CSS orqali yaratilgan) */
+        .bottle {
+            width: 36px;
+            height: 130px;
+            background: linear-gradient(to right, #2ed573, #26af5f);
+            border-radius: 18px 18px 8px 8px;
+            position: relative;
+            transform-origin: center center;
+            /* Aylanish silliq va haqiqiy bo'lishi uchun maxsus o'tish effekti */
+            transition: transform 3s cubic-bezier(0.25, 0.1, 0.25, 1);
+            box-shadow: 0 0 25px rgba(46, 213, 115, 0.6);
+        }
+        
+        /* Shishaning qizil rangli qopqog'i */
+        .bottle::before {
+            content: '';
+            position: absolute;
+            top: -10px;
+            left: 11px;
+            width: 14px;
+            height: 10px;
+            background: #ff4757;
+            border-radius: 3px 3px 0 0;
+        }
+
+        .btn {
+            background: linear-gradient(90deg, #00d2ff, #0066ff);
+            color: white;
+            border: none;
+            padding: 14px 35px;
+            font-size: 16px;
+            font-weight: bold;
+            border-radius: 30px;
+            cursor: pointer;
+            margin-top: 25px;
+            box-shadow: 0 5px 20px rgba(0, 210, 255, 0.4);
+            transition: 0.2s;
+        }
+        .btn:active { transform: scale(0.95); }
+
+        .shop-container {
+            margin-top: 35px;
+            background: rgba(255, 255, 255, 0.04);
+            padding: 15px;
+            border-radius: 15px;
+            width: 90%;
+            max-width: 320px;
+            border: 1px solid rgba(255, 255, 255, 0.05);
+        }
+        .shop-title { font-size: 15px; margin-bottom: 12px; color: #ffa502; font-weight: bold; }
+        .shop-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            background: rgba(255, 255, 255, 0.06);
+            padding: 12px 15px;
+            margin: 8px 0;
+            border-radius: 10px;
+            font-size: 14px;
+            cursor: pointer;
+            transition: 0.2s;
+        }
+        .shop-item:hover { background: rgba(255, 255, 255, 0.12); }
+        .stars-btn { color: #ffa502; font-weight: bold; }
+    </style>
+</head>
+<body>
+
+    <h1>🍾 Spin The Bottle</h1>
+    <div class="hearts-count">❤️ <span id="hearts">10</span> joningiz bor</div>
+
+    <!-- Shisha aylanadigan joy -->
+    <div class="game-container">
+        <div class="bottle" id="bottle"></div>
+    </div>
+
+    <!-- Shishani aylantirish tugmasi -->
+    <button class="btn" onclick="spinBottle()">SHISHANI AYLANTIRISH</button>
+
+    <div class="shop-container">
+        <div class="shop-title">⭐ Telegram Stars orqali Jon sotib olish</div>
+        <div class="shop-item" onclick="buyHearts(15, 10)">
+            <span>❤️ 10 ta Jon</span>
+            <span class="stars-btn">⭐ 15 Stars</span>
+        </div>
+        <div class="shop-item" onclick="buyHearts(65, 50)">
+            <span>❤️ 50 ta Jon</span>
+            <span class="stars-btn">⭐ 65 Stars</span>
+        </div>
+        <div class="shop-item" onclick="buyHearts(140, 120)">
+            <span>❤️ 120 ta Jon</span>
+            <span class="stars-btn">⭐ 140 Stars</span>
+        </div>
+    </div>
+
+    <script>
+        const tg = window.Telegram.WebApp;
+        tg.expand(); // Telegramda o'yinni to'liq ekran qilish
+        tg.ready();
+
+        let isSpinning = false;
+        let hearts = parseInt(localStorage.getItem('hearts')) || 10;
+
+        const heartsEl = document.getElementById('hearts');
+        const spinBtn = document.querySelector('.btn');
+
+        function updateHeartsDisplay() {
+            heartsEl.textContent = hearts;
+            localStorage.setItem('hearts', hearts);
+
+            if (hearts <= 0) {
+                spinBtn.disabled = true;
+                spinBtn.style.opacity = '0.5';
+                spinBtn.style.cursor = 'not-allowed';
+            } else {
+                spinBtn.disabled = false;
+                spinBtn.style.opacity = '1';
+                spinBtn.style.cursor = 'pointer';
+            }
+        }
+
+        function spinBottle() {
+            if (isSpinning) return; // Shisha aylanayotganda qayta bosishni taqiqlaydi
+
+            if (hearts <= 0) {
+                tg.showAlert("Jonlaringiz tugadi! Davom etish uchun do'kondan sotib oling. ⭐");
+                return;
+            }
+
+            isSpinning = true;
+            hearts -= 1;
+            updateHeartsDisplay();
+
+            const bottle = document.getElementById('bottle');
+            
+            // Shisha kamida 4 marta to'liq aylanadi (1440 daraja) va har safar random burchakda to'xtaydi
+            const randomDegree = Math.floor(Math.random() * 360) + 1440; 
+            
+            // Shishani aylantirish
+            bottle.style.transform = `rotate(${randomDegree}deg)`;
+
+            // 3 soniyadan keyin (animatsiya tugagach) Telegram bildirishnomasini chiqarish
+            setTimeout(() => {
+                isSpinning = false;
+                tg.showAlert("Shisha aylanishdan to'xtadi! 🎉");
+            }, 3000);
+        }
+
+        function buyHearts(starsCount, heartsCount) {
+            // Botga xarid ma'lumotlarini jo'natish (to'lov tasdig'i backendda amalga oshadi)
+            tg.sendData(JSON.stringify({stars: starsCount, hearts: heartsCount}));
+
+            // Foydalanuvchiga tezkor javob: jonlarni darhol qo'shamiz
+            // (Eslatma: haqiqiy loyihada bu faqat botdan to'lov tasdiqlangach bajarilishi kerak)
+            hearts += heartsCount;
+            updateHeartsDisplay();
+        }
+
+        // Boshlang'ich holatni ko'rsatish
+        updateHeartsDisplay();
+    </script>
+</body>
+</html>
